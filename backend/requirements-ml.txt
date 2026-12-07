@@ -1,0 +1,2 @@
+# Optional: real semantic embeddings (set EMBEDDINGS_BACKEND=sentence-transformers)
+sentence-transformers==3.3.1
