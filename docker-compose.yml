@@ -1,0 +1,52 @@
+# Full stack: PostgreSQL + API + web.   Run:  docker compose up --build
+# Ollama is NOT started by default (it needs a GPU/RAM). Either run it on the host
+# (recommended — backend reaches it at host.docker.internal) or use the optional profile:
+#   docker compose --profile ollama up --build   (then: docker compose exec ollama ollama pull llama3.2)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: learnsphere
+      POSTGRES_PASSWORD: learnsphere
+      POSTGRES_DB: learnsphere
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learnsphere"]
+      interval: 5s
+      retries: 10
+    ports: ["5432:5432"]
+
+  backend:
+    build: ./backend
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql+psycopg://learnsphere:learnsphere@db:5432/learnsphere
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-me-dev-only-change-me}
+      CORS_ORIGINS: http://localhost:3000
+      FRONTEND_URL: http://localhost:3000
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345!}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-llama3.2}
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8000:8000"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on: [backend]
+    ports: ["3000:3000"]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes: [ollama:/root/.ollama]
+    ports: ["11434:11434"]
+
+volumes:
+  pgdata:
+  ollama:
